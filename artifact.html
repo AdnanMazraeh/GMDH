@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>GMDH ANN Explanation</title>
+
+<!-- MathJax for LaTeX rendering -->
+<script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+<script id="MathJax-script" async
+ src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    line-height: 1.6;
+    max-width: 900px;
+    margin: auto;
+}
+code {
+    background-color: #f4f4f4;
+    padding: 2px 4px;
+    border-radius: 4px;
+}
+pre {
+    background-color: #f4f4f4;
+    padding: 10px;
+    overflow-x: auto;
+    border-radius: 4px;
+}
+table {
+    border-collapse: collapse;
+    margin: 20px 0;
+}
+table, th, td {
+    border: 1px solid #ccc;
+    padding: 6px 10px;
+    text-align: left;
+}
+h1, h2, h3 {
+    margin-top: 1.5em;
+}
+</style>
+</head>
+<body>
+
+<h1>Group Method of Data Handling (GMDH) Artificial Neural Networks</h1>
+
+<h2>1. Concept Overview</h2>
+<p>Group Method of Data Handling (GMDH) is a <strong>self-organizing polynomial neural network</strong> approach for modeling and predicting complex systems.<br>
+Unlike fixed-architecture ANNs, GMDH automatically <strong>selects optimal structure and parameters</strong> from data — evolving toward the most accurate model.</p>
+
+<p><strong>Key Idea:</strong><br>
+Generate and test multiple polynomial neurons in progressive layers, retain only the best performers, discard weak ones.</p>
+
+<h2>2. Core Characteristics</h2>
+<ul>
+<li><strong>Type:</strong> Polynomial Neural Network (PNN)</li>
+<li><strong>Architecture:</strong> Self-evolving through data-driven selection</li>
+<li><strong>Neuron Model:</strong> Quadratic polynomial</li>
+<li><strong>Goal:</strong> Minimize prediction error on separate validation data</li>
+</ul>
+
+<p><strong>Example Neuron Equation:</strong></p>
+<p>\[
+y = a_0 + a_1x_1 + a_2x_2 + a_3x_1^2 + a_4x_2^2 + a_5x_1x_2
+\]</p>
+
+<h2>3. Detailed Algorithm Steps</h2>
+
+<h3>Step 1 — Data Preparation</h3>
+<ul>
+<li>Split data into <strong>training</strong> and <strong>validation</strong> sets</li>
+<li>Inputs: \(X\), Output: \(Y\)</li>
+</ul>
+
+<h3>Step 2 — Generate Initial Neurons</h3>
+<ul>
+<li>Create all possible <strong>pairs of input features</strong></li>
+<li>Fit quadratic polynomial for each pair</li>
+</ul>
+
+<h3>Step 3 — Selection</h3>
+<ul>
+<li>Evaluate on validation set</li>
+<li>Keep top-performing neurons, discard the rest</li>
+</ul>
+
+<h3>Step 4 — Build Next Layer</h3>
+<ul>
+<li>Use outputs of selected neurons as inputs to new layer</li>
+</ul>
+
+<h3>Step 5 — Stop Criterion</h3>
+<ul>
+<li>Stop when validation performance no longer improves</li>
+</ul>
+
+<h2>4. Architectural Flow</h2>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Inputs</th>
+<th>Processing</th>
+<th>Output selection</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Raw variables</td>
+<td>Generate pairwise polynomial neurons</td>
+<td>Top survivors</td>
+</tr>
+<tr>
+<td>1+</td>
+<td>Surviving outputs</td>
+<td>Create new combinations &amp; fit polynomials</td>
+<td>Repeat selection</td>
+</tr>
+<tr>
+<td>Final</td>
+<td>Best neuron(s)</td>
+<td>Minimal validation error</td>
+<td>Final model</td>
+</tr>
+</tbody>
+</table>
+
+<h2>5. Pros vs Cons</h2>
+
+<p><strong>Advantages:</strong></p>
+<ul>
+<li>Automatic feature selection</li>
+<li>Handles non-linear relationships</li>
+<li>Adaptive depth</li>
+<li>Interpretable polynomials</li>
+</ul>
+
+<p><strong>Disadvantages:</strong></p>
+<ul>
+<li>Computationally expensive on large feature sets</li>
+<li>Sensitive to noise</li>
+<li>Niche implementations (less mainstream library support)</li>
+</ul>
+
+<h2>6. Conceptual Python Pseudocode</h2>
+
+<pre><code class="language-python">import itertools
+import numpy as np
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_squared_error
+
+def gmdh(X_train, y_train, X_val, y_val, max_layers=10, top_k=5):
+    current_inputs = X_train
+    layer = 0
+    best_model = None
+    best_error = float('inf')
+
+    while layer &lt; max_layers:
+        neurons = []
+        errors = []
+        
+        # Generate polynomial neurons for all pairs
+        for i, j in itertools.combinations(range(current_inputs.shape[1]), 2):
+            Xi = current_inputs[:, [i]]
+            Xj = current_inputs[:, [j]]
+            poly_features = np.hstack([
+                Xi, Xj, Xi**2, Xj**2, Xi*Xj, np.ones_like(Xi)
+            ])
+            
+            model = LinearRegression().fit(poly_features, y_train)
+            
+            val_poly_features = np.hstack([
+                X_val[:, [i]], X_val[:, [j]],
+                X_val[:, [i]]**2, X_val[:, [j]]**2,
+                X_val[:, [i]]*X_val[:, [j]],
+                np.ones_like(X_val[:, [i]])
+            ])
+            y_pred = model.predict(val_poly_features)
+            error = mean_squared_error(y_val, y_pred)
+            
+            neurons.append((model, i, j))
+            errors.append(error)
+        
+        # Select top_k neurons
+        sorted_idx = np.argsort(errors)[:top_k]
+        selected_models = [neurons[k][0] for k in sorted_idx]
+        
+        # Build next layer inputs
+        new_inputs = []
+        for m in selected_models:
+            new_pred = m.predict(np.hstack([
+                current_inputs[:, [0]], current_inputs[:, [1]],
+                current_inputs[:, [0]]**2, current_inputs[:, [1]]**2,
+                current_inputs[:, [0]]*current_inputs[:, [1]],
+                np.ones_like(current_inputs[:, [0]])
+            ]))
+            new_inputs.append(new_pred)
+        
+        new_inputs = np.column_stack(new_inputs)
+        
+        # Check improvement
+        if min(errors) &lt; best_error:
+            best_error = min(errors)
+            best_model = selected_models[0]
+        else:
+            break
+        
+        current_inputs = new_inputs
+        layer += 1
+    
+    return best_model
+</code></pre>
+
+<h2>7. Modern Usage Notes</h2>
+<ul>
+<li>No official scikit-learn estimator — use research repos or custom code</li>
+<li>Data scaling recommended for polynomial stability</li>
+<li>Stop criterion should be statistically justified</li>
+</ul>
+
+<h2>8. Suggested Flowchart</h2>
+<p>Create a visual diagram of:
+<ul>
+<li>Data split</li>
+<li>Polynomial neuron generation</li>
+<li>Validation selection loop</li>
+<li>Final stopping logic</li>
+</ul>
+</p>
+
+</body>
+</html>
